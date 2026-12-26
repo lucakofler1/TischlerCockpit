@@ -60,7 +60,7 @@ function render(d,max=2800){const P=d.prims,b=uni(P.filter(p=>p.k!=='d').map(bbo
     else if(p.k==='t'){x.save();x.translate(X(p.p[0]),Y(p.p[1]));x.rotate(-p.rot);x.fillStyle='#123';x.font=Math.min(120,Math.max(14,p.h*k*1.2))+'px Arial';x.fillText(p.s,0,0);x.restore()}}
   return c}
 /* Ansichten: zusammenhängende Gruppen von Linien */
-function views(d){const all=d.prims.filter(p=>!p.anno&&(p.k==='p'||p.k==='c')).map(p=>({...p,bb:bbox(p)}));
+function views(d,all_){const all=d.prims.filter(p=>!p.anno&&(p.k==='p'||p.k==='c')).map(p=>({...p,bb:bbox(p)}));
   const cl=ps=>{const tot=uni(ps.map(p=>p.bb)),g=Math.max(3,Math.max(tot[2]-tot[0],tot[3]-tot[1])*.004);let C=[];for(const p of ps){let n={bb:p.bb,ps:[p]};const r=[];for(const c of C)if(c.bb[0]<=n.bb[2]+g&&c.bb[2]>=n.bb[0]-g&&c.bb[1]<=n.bb[3]+g&&c.bb[3]>=n.bb[1]-g)n={bb:uni([c.bb,n.bb]),ps:c.ps.concat(n.ps)};else r.push(c);r.push(n);C=r}
     for(let ch=true;ch;){ch=false;for(let i=0;i<C.length&&!ch;i++)for(let j=i+1;j<C.length;j++){const a=C[i].bb,b=C[j].bb;if(a[0]<=b[2]+g&&a[2]>=b[0]-g&&a[1]<=b[3]+g&&a[3]>=b[1]-g){C[i]={bb:uni([a,b]),ps:C[i].ps.concat(C[j].ps)};C.splice(j,1);ch=true;break}}}return C};
   let ps=all,C=cl(ps);
@@ -68,7 +68,7 @@ function views(d){const all=d.prims.filter(p=>!p.anno&&(p.k==='p'||p.k==='c')).m
     const b=C[0].bb,e=Math.max(b[2]-b[0],b[3]-b[1])*.002+.1,on=p=>p.k==='p'&&p.pts.every(q=>Math.abs(q[0]-b[0])<e||Math.abs(q[0]-b[2])<e||Math.abs(q[1]-b[1])<e||Math.abs(q[1]-b[3])<e)&&(p.bb[2]-p.bb[0]>(b[2]-b[0])*.9||p.bb[3]-p.bb[1]>(b[3]-b[1])*.9);
     const q=ps.filter(p=>!on(p));if(q.length===ps.length||!q.length)break;const D=cl(q);if(D.length>1||t<2){if(D.length>1){C=D;break}ps=q;C=[{bb:C[0].bb,ps:C[0].ps}];const E=uni(q.map(p=>p.bb));C[0].bb=E}}
   if(C.length===1)C=cl(all);
-  return C.map(c=>({...c,w:c.bb[2]-c.bb[0],h:c.bb[3]-c.bb[1]})).filter(c=>c.w>1&&c.h>1).sort((a,b)=>b.w*b.h-a.w*a.h).slice(0,12)}
+  return C.map(c=>({...c,w:c.bb[2]-c.bb[0],h:c.bb[3]-c.bb[1]})).filter(c=>c.w>1&&c.h>1).sort((a,b)=>b.w*b.h-a.w*a.h).slice(0,all_?9999:12)}
 function assign(V){let best=null;const near=(a,b)=>Math.abs(a-b)<=Math.max(3,Math.max(a,b)*.015);
   for(const F of V){const al=(a,b,i)=>near(a.bb[i],b.bb[i])&&near(a.bb[i+2],b.bb[i+2])||Math.abs(a.bb[i]-b.bb[i])<5&&Math.abs(a.bb[i+2]-b.bb[i+2])<5;let T=null,S=null,ts=0,ss=0;
     for(const v of V){if(v===F)continue;const above=v.bb[1]>=F.bb[3],below=v.bb[3]<=F.bb[1],right=v.bb[0]>=F.bb[2],left=v.bb[2]<=F.bb[0];
@@ -108,14 +108,88 @@ function label(K){const lo=[0,1,2].map(i=>Math.min(...K.map(k=>k.b[i]))),hi=[3,4
     if(k.cyl!==undefined){p.shape='cylinder';p.axis='xyz'[k.cyl]}else if(k.pts){p.shape='extrude';p.axis='xyz'[k.ax];const o=k.ax===2?[0,1]:k.ax===1?[0,2]:[2,1];p.outline=k.pts.map(q=>[r1(q[0]-b[o[0]]),r1(q[1]-b[o[1]])])}
     return p}).sort((a,b)=>ORD.indexOf(a.group)-ORD.indexOf(b.group))}
 /* Jede geschlossene Kontur als liegende Platte */
-function loops(ps){const L=[],open=[];for(const p of ps){if(p.k==='c')L.push({pts:Array.from({length:48},(_,i)=>[p.c[0]+p.r*Math.cos(i*Math.PI/24),p.c[1]+p.r*Math.sin(i*Math.PI/24)]),c:p.c,r:p.r,layer:p.layer});else{const a=p.pts[0],b=p.pts[p.pts.length-1];if(p.closed||p.pts.length>3&&Math.hypot(a[0]-b[0],a[1]-b[1])<.3){L.push({pts:p.closed?p.pts:p.pts.slice(0,-1),layer:p.layer})}else open.push(p)}}
-  const N=new Map,k=q=>Math.round(q[0]*2)+','+Math.round(q[1]*2);for(const p of open)for(const q of[p.pts[0],p.pts[p.pts.length-1]])(N.get(k(q))||N.set(k(q),[]).get(k(q))).push(p);
-  const used=new Set;for(const s of open){if(used.has(s))continue;let pts=s.pts.slice(),path=[s];const st=k(pts[0]);let ok=false;while(path.length<2000){const e=k(pts[pts.length-1]);if(e===st&&path.length>1){ok=true;break}const nx=(N.get(e)||[]).filter(p=>!path.includes(p)&&!used.has(p));if((N.get(e)||[]).length!==2||nx.length!==1)break;const p=nx[0];pts=pts.concat(k(p.pts[0])===e?p.pts.slice(1):p.pts.slice(0,-1).reverse());path.push(p)}if(ok){path.forEach(p=>used.add(p));L.push({pts:pts.slice(0,-1),layer:s.layer})}}
-  return{L,rest:open.length-used.size}}
+function loops(ps){const L=[];let open=[];const sig=new Set;for(const p of ps){if(p.k==='c')L.push({pts:Array.from({length:48},(_,i)=>[p.c[0]+p.r*Math.cos(i*Math.PI/24),p.c[1]+p.r*Math.sin(i*Math.PI/24)]),c:p.c,r:p.r,layer:p.layer});else{const a=p.pts[0],b=p.pts[p.pts.length-1],len=p.pts.reduce((s,q,i)=>i?s+Math.hypot(q[0]-p.pts[i-1][0],q[1]-p.pts[i-1][1]):0,0);if(p.closed||p.pts.length>3&&len>1&&Math.hypot(a[0]-b[0],a[1]-b[1])<.3)L.push({pts:p.closed?p.pts:p.pts.slice(0,-1),layer:p.layer});
+      else{if(len<.02)continue;const m=p.pts[p.pts.length>>1],k=[a,b].map(q=>q.map(v=>v.toFixed(1)).join()).sort().join('|')+'|'+(p.pts.length>2?m.map(v=>v.toFixed(1)).join():'');if(sig.has(k))continue;sig.add(k);open.push(p)}}}
+  // Linienenden mit kleiner Toleranz verbinden, danach großzügiger für kleine Lücken
+  for(const tol of[.02,.12,.6,2.5]){if(!open.length)break;const nd=[],grid=new Map,id=q=>{const x=Math.floor(q[0]/tol),y=Math.floor(q[1]/tol);let b=-1,m=tol;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const n of grid.get((x+i)+','+(y+j))||[]){const d=Math.hypot(nd[n][0]-q[0],nd[n][1]-q[1]);if(d<=m){m=d;b=n}}if(b<0){b=nd.length;nd.push(q);const k=x+','+y;(grid.get(k)||grid.set(k,[]).get(k)).push(b)}return b};
+    const E=open.map(p=>({p,a:id(p.pts[0]),b:id(p.pts[p.pts.length-1])})),at=new Map;for(const e of E)if(e.a!==e.b||e.p.pts.length>2)for(const n of[e.a,e.b])(at.get(n)||at.set(n,[]).get(n)).push(e);
+    const used=new Set,ang=(p,q)=>Math.atan2(q[1]-p[1],q[0]-p[0]);
+    for(const s of E){if(used.has(s)||s.a===s.b)continue;let pts=s.p.pts.slice(),cur=s.b;const path=[s],seen=new Set([s]);let ok=false;while(path.length<5000){if(cur===s.a){ok=true;break}const c=(at.get(cur)||[]).filter(e=>!seen.has(e)&&!used.has(e)&&e.a!==e.b);if(!c.length)break;const n=pts.length,h=ang(pts[n-2],pts[n-1]);let b=null,bd=9;for(const e of c){const q=e.a===cur?e.p.pts:e.p.pts.slice().reverse();let d=Math.abs(ang(q[0],q[1])-h)%(Math.PI*2);if(d>Math.PI)d=Math.PI*2-d;if(d<bd){bd=d;b=[e,q]}}seen.add(b[0]);path.push(b[0]);pts=pts.concat(b[1].slice(1));cur=b[0].a===cur?b[0].b:b[0].a}
+      if(ok&&path.length>1){path.forEach(e=>used.add(e));L.push({pts:pts.slice(0,-1),layer:s.p.layer})}}
+    open=E.filter(e=>!used.has(e)).map(e=>e.p)}
+  return{L,rest:open.length}}
+/* Perspektiven und Schaubilder aussortieren: viele Linien, die keine geschlossenen Teile ergeben */
+function flat(d){const C=views(d,true);if(C.length<2)return{ps:null,skip:0};let ps=[],skip=0;for(const c of C){const r=loops(c.ps);if(c.ps.length>60&&r.rest/c.ps.length>.35)skip++;else ps=ps.concat(c.ps)}return ps.length?{ps,skip}:{ps:null,skip:0}}
+/* Steckmöbel: Seitenwangen mit Schlitzen, Querrippen mit Zapfen, Latten mit Kerben automatisch zusammensetzen */
+const V={sub:(a,b)=>a.map((x,i)=>x-b[i]),add:(a,b)=>a.map((x,i)=>x+b[i]),mul:(a,k)=>a.map(x=>x*k),dot:(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),len:a=>Math.hypot(...a),nrm:a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l)},x:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]};
+const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[s.length>>1]:0};
+function rdp(p,e){if(p.length<3)return p;const a=p[0],b=p[p.length-1],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);let m=0,k=0;for(let i=1;i<p.length-1;i++){const d=L<1e-6?Math.hypot(p[i][0]-a[0],p[i][1]-a[1]):Math.abs(dx*(a[1]-p[i][1])-(a[0]-p[i][0])*dy)/L;if(d>m){m=d;k=i}}return m<=e?[a,b]:rdp(p.slice(0,k+1),e).slice(0,-1).concat(rdp(p.slice(k),e))}
+function ring(p,e){let k=0,m=0;p.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0][0],q[1]-p[0][1]);if(d>m){m=d;k=i}});let r=rdp(p.slice(0,k+1),e).slice(0,-1).concat(rdp(p.slice(k).concat([p[0]]),e).slice(0,-1));
+  // Startpunkt mitten auf einer Geraden entfernen
+  const n=r.length,a=r[n-1],b=r[0],c=r[1],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(n>3&&Math.abs((c[0]-a[0])*(a[1]-b[1])-(a[0]-b[0])*(c[1]-a[1]))/(L||1)<e)r=r.slice(1);return r}
+const sarea=o=>o.reduce((s,p,i)=>{const q=o[(i+1)%o.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2;
+function obb(P){let b=null;for(let i=0;i<P.length;i++){const q=P[(i+1)%P.length],d=V.sub(q,P[i]),l=V.len(d);if(l<1)continue;const u=V.mul(d,1/l),n=[-u[1],u[0]],a=P.map(p=>V.dot(p,u)),c=P.map(p=>V.dot(p,n)),a0=Math.min(...a),a1=Math.max(...a),c0=Math.min(...c),c1=Math.max(...c),A=(a1-a0)*(c1-c0);if(!b||A<b.A)b={A,L:a1-a0,w:c1-c0,ax:u,c:V.add(V.mul(u,(a0+a1)/2),V.mul(n,(c0+c1)/2))}}if(b&&b.w>b.L){[b.L,b.w]=[b.w,b.L];b.ax=[-b.ax[1],b.ax[0]]}return b}
+function slotsOf(p){return p.holes.filter(h=>!h.r).map(h=>obb(ring(h,.15))).filter(o=>o&&o.w>3&&o.w<45&&o.L/o.w>1.25&&o.L/o.w<9)}
+function edges(p){let P=ring(p.outline,.2);if(sarea(P)<0)P=P.slice().reverse();const n=P.length;return{P,E:P.map((a,i)=>{const b=P[(i+1)%n],d=V.sub(b,a),l=V.len(d);return{i,a,b,l,u:V.mul(d,1/(l||1)),m:V.mul(V.add(a,b),.5)}})}}
+function notches(p,t,g){const{P,E}=g,W=E.filter(e=>e.l>t*.45&&e.l<t*8),cum=[0];E.forEach((e,i)=>cum.push(cum[i]+e.l));const tot=cum[E.length],out=[],used=new Set;const C=[];
+  for(const a of W)for(const b of W){if(a===b||V.dot(a.u,b.u)>-.996)continue; // a endet am Kerbgrund, b beginnt dort
+    const d=V.sub(b.a,a.b),w=Math.abs(d[0]*a.u[1]-d[1]*a.u[0]),al=Math.abs(V.dot(d,a.u));if(Math.abs(w-t)>2.2||al>t*.5)continue;
+    const path=(cum[b.i]-cum[a.i+1]+tot)%tot;if(path>t*4)continue;
+    const m=V.mul(V.add(a.b,b.a),.5),op=V.nrm(V.sub(b.u,a.u)),pr=V.add(m,V.mul(op,Math.min(a.l,b.l)*.5));if(inside(pr,P))continue;if(!inside(V.add(m,V.mul(op,-t*.5)),P))continue;C.push({a,b,path,c:m,op,dep:Math.min(a.l,b.l)})}
+  C.sort((x,y)=>x.path-y.path);for(const c of C){if(used.has(c.a.i)||used.has(c.b.i))continue;used.add(c.a.i);used.add(c.b.i);out.push(c)}return out}
+function tabs(p,g,L,row,lo,hi){const{E}=g,n=E.length,cr=(a,b)=>a[0]*b[1]-a[1]*b[0],o={l:[],r:[]};for(const e of E){if(Math.abs(e.l-L)>L*.16||Math.abs(V.dot(e.u,row))>.4)continue;const a=E[(e.i+n-1)%n],b=E[(e.i+1)%n];if(a.l<4||b.l<4||cr(a.u,e.u)<.75||cr(e.u,b.u)<.75)continue;const x=V.dot(e.m,row);if(x<lo)o.l.push(e.m);else if(x>hi)o.r.push(e.m)}return o}
+/* starre Lage: Punkte (x,0,z) -> Welt, nach Horn */
+function kabsch(S,T){const n=S.length,cs=V.mul(S.reduce(V.add),1/n),ct=V.mul(T.reduce(V.add),1/n),M=[0,1,2].map(i=>[0,1,2].map(j=>S.reduce((s,p,k)=>s+(p[i]-cs[i])*(T[k][j]-ct[j]),0))),[a,b,c]=M;
+  const N=[[a[0]+b[1]+c[2],b[2]-c[1],c[0]-a[2],a[1]-b[0]],[b[2]-c[1],a[0]-b[1]-c[2],a[1]+b[0],c[0]+a[2]],[c[0]-a[2],a[1]+b[0],b[1]-a[0]-c[2],b[2]+c[1]],[a[1]-b[0],c[0]+a[2],b[2]+c[1],c[2]-a[0]-b[1]]];
+  // größter Eigenwert mit Jacobi-Drehungen
+  const A=N.map(r=>r.slice()),Q=[0,1,2,3].map(i=>[0,1,2,3].map(j=>+(i===j)));for(let s=0;s<30;s++){let off=0;for(let p=0;p<3;p++)for(let q=p+1;q<4;q++){off+=A[p][q]**2;if(Math.abs(A[p][q])<1e-12)continue;const th=(A[q][q]-A[p][p])/(2*A[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),co=1/Math.sqrt(t*t+1),si=t*co;for(let k=0;k<4;k++){const x=A[k][p],y=A[k][q];A[k][p]=co*x-si*y;A[k][q]=si*x+co*y}for(let k=0;k<4;k++){const x=A[p][k],y=A[q][k];A[p][k]=co*x-si*y;A[q][k]=si*x+co*y}for(let k=0;k<4;k++){const x=Q[k][p],y=Q[k][q];Q[k][p]=co*x-si*y;Q[k][q]=si*x+co*y}}if(off<1e-14)break}
+  let k=0;for(let i=1;i<4;i++)if(A[i][i]>A[k][k])k=i;const[w,x,y,z]=Q.map(r=>r[k]),R=[[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y)],[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],[2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]];
+  const ap=p=>V.add(R.map(r=>V.dot(r,V.sub(p,cs))),ct);let e=0;S.forEach((p,i)=>e+=V.len(V.sub(ap(p),T[i]))**2);return{R,ap,rms:Math.sqrt(e/n)}}
+const src=q=>[q[0],0,q[1]];
+function perms(n,ok){const o=[],r=(a,u)=>{if(o.length>800)return;if(a.length===n)return void o.push(a.slice());for(let i=0;i<n;i++)if(!u.has(i)&&ok(a.length,i)){u.add(i);a.push(i);r(a,u);a.pop();u.delete(i)}};r([],new Set);return o}
+function assemble(parts){
+  const P=parts.filter(p=>p.outline&&p.shape!=='cylinder').map(p=>({p,slots:slotsOf(p),ar:Math.abs(sarea(p.outline))}));if(P.length<5)return null;
+  // Seitenwangen: zwei gleiche Teile mit den meisten Schlitzen
+  let sd=null;for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++){const a=P[i],b=P[j];if(a.slots.length<2||a.slots.length!==b.slots.length||Math.abs(a.p.size[0]-b.p.size[0])>2||Math.abs(a.p.size[2]-b.p.size[2])>2)continue;if(!sd||a.slots.length>sd[0].slots.length||a.slots.length===sd[0].slots.length&&a.ar>sd[0].ar)sd=[a,b]}
+  if(!sd)return null;const t=med(sd[0].slots.map(s=>s.w)),Ls=med(sd[0].slots.map(s=>s.L));
+  const station=S=>{const L=[];for(const s of S.slots.slice().sort((a,b)=>b.L-a.L)){const g=L.find(g=>{const d=V.sub(s.c,g[0].c);return Math.abs(V.dot(s.ax,g[0].ax))>.985&&Math.abs(d[0]*g[0].ax[1]-d[1]*g[0].ax[0])<4&&V.len(d)<Ls*9});g?g.push(s):L.push([s])}return L.map(g=>({g,x:med(g.map(s=>s.c[0]))})).sort((a,b)=>a.x-b.x)};
+  const st=sd.map(station),m=st[0].length;if(m<2||m>9||st[1].length!==m)return null;
+  const rest=P.filter(q=>!sd.includes(q));for(const q of rest){q.g=edges(q.p);q.n=notches(q.p,t,q.g);if(q.n.length>1){const far=(a,b)=>V.len(V.sub(a.c,b.c));let A=q.n[0],B=q.n[1];for(const a of q.n)for(const b of q.n)if(far(a,b)>far(A,B)){A=a;B=b}let row=V.nrm(V.sub(B.c,A.c));if(Math.abs(row[0])>Math.abs(row[1])?row[0]<0:row[1]<0)row=V.mul(row,-1);q.row=row;q.n.sort((a,b)=>V.dot(a.c,row)-V.dot(b.c,row));
+    let up=[-row[1],row[0]];if(V.dot(up,q.n[q.n.length>>1].op)<0)up=V.mul(up,-1);q.up=up;const k=tabs(q.p,q.g,Ls-t*.26,row,V.dot(q.n[0].c,row),V.dot(q.n[q.n.length-1].c,row));for(const s of['l','r'])k[s].sort((a,b)=>V.dot(b,up)-V.dot(a,up));q.t=k}}
+  // Rippen: Zapfen auf beiden Seiten. Latten: eine Kerbe je Rippe.
+  const ribs=rest.filter(q=>q.t&&q.t.l.length&&q.t.l.length===q.t.r.length);if(ribs.length!==m)return{fail:'Rippen',m,ribs:ribs.length,t,Ls};
+  const N=ribs[0].n.length;if(ribs.some(r=>r.n.length!==N))return{fail:'Kerben',N:ribs.map(r=>r.n.length),s:rest.map(r=>r.n.length)};
+  const slats=rest.filter(q=>!ribs.includes(q)&&q.n.length===m&&q.row);for(const s of slats)s.n.sort((a,b)=>a.c[0]-b.c[0]);if(!slats.length||slats.length>N||N%2===0)return{fail:'Latten',n:slats.length,N};
+  const c0=N>>1,W=q=>[q[0],-q[1],0],pm=perms(m,(j,i)=>ribs[i].t.l.length===st[0][j].g.length);let best=null;
+  const mids=slats.filter((s,i)=>!slats.some((q,j)=>j!==i&&Math.abs(q.p.size[0]-s.p.size[0])<.4&&Math.abs(q.p.size[2]-s.p.size[2])<.4));
+  for(const M of mids.length?mids:slats)for(const pr of pm){
+    const rib=pr.map((ri,j)=>{const r=ribs[ri],n=M.n[j],d=V.nrm(W(V.mul(n.op,-1))),o=W(n.c),c=r.n[c0].c,at=q=>{const v=V.sub(q,c);return V.add(V.add(o,V.mul(d,V.dot(v,r.up))),[0,0,V.dot(v,r.row)])};return{r,at,d,T:r.n.map(x=>at(x.c))}});
+    // jede Latte an jeder Kerbe probieren
+    const cost=[];slats.forEach((s,a)=>{for(let i=0;i<N;i++){const k=kabsch(s.n.map(x=>src(x.c)),rib.map(r=>r.T[i]));cost.push([k.rms,a,i,k])}});cost.sort((a,b)=>a[0]-b[0]);const ua=new Set,ui=new Set,pl=[];for(const c of cost){if(ua.has(c[1])||ui.has(c[2]))continue;ua.add(c[1]);ui.add(c[2]);pl.push(c)}
+    const e=Math.sqrt(pl.reduce((s,c)=>s+c[0]**2,0)/pl.length);if(!best||e<best.e)best={e,rib,pl}}
+  if(!best||best.e>4)return{fail:'Passung',e:best?.e};
+  const out=[],used=new Set,pose=(q,k,name,group,off=0)=>{const w=q.p.size[0],h=q.p.size[2],nv=k.R.map(r=>r[1]),c=V.add(k.ap([w/2,0,h/2]),V.mul(nv,off)),R=k.R,D=180/Math.PI,rot=[Math.atan2(-R[1][2],R[2][2])*D,Math.asin(Math.max(-1,Math.min(1,R[0][2])))*D,Math.atan2(-R[0][1],R[0][0])*D];used.add(q.p);const T=Math.round(t*2)/2;out.push({...q.p,name,group,shape:'extrude',axis:'y',size:[w,T,h],rot:rot.map(v=>Math.round(v*100)/100),_c:c,_k:k,_q:q})};
+  best.pl.sort((a,b)=>a[2]-b[2]).forEach(c=>pose(slats[c[1]],c[3],'Latte '+(c[2]+1),'Latten'));
+  best.rib.forEach((r,j)=>{const S=r.r.n.map(x=>src(x.c)),far=[S[0],S[N-1],src(V.add(r.r.n[c0].c,V.mul(r.r.up,-100)))],k=kabsch(far,[r.T[0],r.T[N-1],r.at(V.add(r.r.n[c0].c,V.mul(r.r.up,-100)))]);pose(r.r,k,'Querrippe '+(j+1),'Rippen')});
+  const fit=(q,s,side)=>{const A=[],B=[];st[s].forEach((g,j)=>{const r=best.rib[j],d=[r.d[0],-r.d[1]],sl=g.g.slice().sort((a,b)=>V.dot(b.c,d)-V.dot(a.c,d));sl.forEach((x,i)=>{const e=r.r.t[side][i],inw=V.mul(r.r.row,(side==='l'?1:-1)*t/2);A.push(src(x.c));B.push(r.at(V.add(e,inw)))})});return kabsch(A,B)};
+  const a=[fit(sd[0],0,'l'),fit(sd[1],1,'r')],b=[fit(sd[1],1,'l'),fit(sd[0],0,'r')],sw=b[0].rms+b[1].rms<a[0].rms+a[1].rms,F=sw?b:a,Q=sw?[sd[1],sd[0]]:sd;if(Math.max(F[0].rms,F[1].rms)>8)return{fail:'Seiten',e:F.map(f=>f.rms)};
+  pose(Q[0],F[0],'Seitenwange links','Seiten');pose(Q[1],F[1],'Seitenwange rechts','Seiten');
+  // Aufdoppelungen: Teile, deren Kante der Wangenkontur folgt
+  const done=[],so=ring(Q[0].p.outline,.3),dense=o=>{const r=[];o.forEach((p,i)=>{const q=o[(i+1)%o.length],l=V.len(V.sub(q,p)),k=Math.max(1,Math.round(l/12));for(let j=0;j<k;j++)r.push(V.add(p,V.mul(V.sub(q,p),j/k)))});return r},SO=dense(so);let dbl=0;
+  const near=q=>{let m=1/0,b;for(const s of SO){const d=(s[0]-q[0])**2+(s[1]-q[1])**2;if(d<m){m=d;b=s}}return[Math.sqrt(m),b]};
+  for(const q of rest){if(used.has(q.p)||dbl>3||Math.max(q.p.size[0],q.p.size[2])<Q[0].p.size[0]*.5)continue;const R=dense(ring(q.p.outline,.3));let bt=null;
+    for(const f of[1,-1]){const ext=(L)=>L.reduce((m,p)=>p[1]*f>m[1]*f?p:m);const tw=done.find(x=>Math.abs(x.w-q.p.size[0])<1&&Math.abs(x.h-q.p.size[2])<1);let T=tw?tw.T.slice():V.sub(ext(so),ext(ring(q.p.outline,.3)));for(let it=tw?99:0;it<60;it++){const pr=R.map(p=>{const z=V.add(p,T),n=near(z);return[n[0],V.sub(n[1],z)]}).filter(x=>x[0]<Math.max(3,40-it*3));if(pr.length<8)break;T=V.add(T,V.mul(pr.reduce((s,x)=>V.add(s,x[1]),[0,0]),1/pr.length))}
+      const hit=R.filter(p=>near(V.add(p,T))[0]<6.5).length/R.length;if(!bt||hit>bt[0])bt=[hit,T]}
+    if(bt[0]<.38)continue;done.push({w:q.p.size[0],h:q.p.size[2],T:bt[1]});const s=dbl%2,k=F[s],T=bt[1],nz=k.R[2][1]*(s?1:-1)>0?1:-1;dbl++;pose(q,{R:k.R,ap:v=>k.ap([v[0]+T[0],v[1],v[2]+T[1]])},'Aufdoppelung '+(s?'rechts':'links'),'Aufdoppelungen',nz*(Math.round(t*2)/2))}
+  // auf den Boden stellen, Übriges daneben legen
+  let mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];for(const o of out)for(const q of o.outline){const w=V.add(o._k.ap(src(q)),V.sub(o._c,o._k.ap([o.size[0]/2,0,o.size[2]/2])));mn=mn.map((v,i)=>Math.min(v,w[i]));mx=mx.map((v,i)=>Math.max(v,w[i]))}
+  const res=out.map(({_c,_k,_q,...o})=>({...o,pos:V.sub(V.sub(_c,mn),V.mul(o.size,.5)).map(v=>Math.round(v*100)/100)}));
+  const left=parts.filter(p=>!used.has(p));let z=mx[2]-mn[2]+150;for(const p of left){res.push({...p,group:'Nicht zugeordnet',pos:[0,0,z]});z+=p.size[2]+60}
+  return{parts:res,t,err:best.e,side:F.map(f=>f.rms),left:left.length,dbl,missing:N-slats.length}}
 const inside=(p,o)=>{let r=false;for(let i=0,j=o.length-1;i<o.length;j=i++)if((o[i][1]>p[1])!==(o[j][1]>p[1])&&p[0]<(o[j][0]-o[i][0])*(p[1]-o[i][1])/(o[j][1]-o[i][1])+o[i][0])r=!r;return r};
 const area=o=>Math.abs(o.reduce((s,p,i)=>{const q=o[(i+1)%o.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2);
 function layerT(l){const m=/(\d{1,2}(?:[.,]\d)?)\s*mm/i.exec(l)||/(?:^|[_\s-])[dts]?(\d{1,2})$/i.exec(l),v=m&&parseFloat(m[1].replace(',','.'));return v>=3&&v<=80?v:0}
-function plates(d,th){const{L,rest}=loops(d.prims.filter(p=>!p.anno&&(p.k==='p'||p.k==='c')));for(const l of L){l.a=area(l.pts);l.bb=bbox({pts:l.pts})}
+function plates(d,th){const fl=flat(d),{L,rest}=loops(fl.ps||d.prims.filter(p=>!p.anno&&(p.k==='p'||p.k==='c')));for(const l of L){if(!l.r&&l.pts.length>8)l.pts=ring(l.pts,.05);l.a=area(l.pts);l.bb=bbox({pts:l.pts})}
   L.sort((a,b)=>b.a-a.a);let Q=L.filter(l=>l.a>25);
   const isIn=(a,b)=>a!==b&&a.a<b.a&&a.bb[0]>=b.bb[0]-.1&&a.bb[2]<=b.bb[2]+.1&&a.bb[1]>=b.bb[1]-.1&&a.bb[3]<=b.bb[3]+.1&&inside(a.pts[0],b.pts);
   for(const l of Q)l.d=Q.filter(o=>isIn(l,o)).length;
@@ -126,14 +200,16 @@ function plates(d,th){const{L,rest}=loops(d.prims.filter(p=>!p.anno&&(p.k==='p'|
     const h=Q.filter(o=>o.d===l.d+1&&isIn(o,l)).map(o=>o.r?{c:[r1(o.c[0]-x0),r1(y1-o.c[1])],r:r1(o.r)}:o.pts.map(q=>[r1(q[0]-x0),r1(y1-q[1])]));
     const rc=l.pts.length===4&&!h.length&&l.pts.every(q=>(Math.abs(q[0]-x0)<.1||Math.abs(q[0]-x1)<.1)&&(Math.abs(q[1]-y0)<.1||Math.abs(q[1]-y1)<.1));
     return{id:'p'+(i+1),name:(name||'Platte '+(i+1)).slice(0,60),group:l.layer==='0'?'Platten':l.layer,...(rc?{shape:'box'}:l.r?{shape:h.length?'extrude':'cylinder'}:{shape:'extrude'}),axis:'y',size:[r1(x1-x0),t,r1(y1-y0)],pos:[r1(x0-b[0]),0,r1(b[3]-y1)],outline:l.pts.map(q=>[r1(q[0]-x0),r1(y1-q[1])]),holes:h,color:'#c79a63',material:'holz'}});
-  return{parts,rest,guess:nT.size>0,holes:parts.reduce((s,p)=>s+p.holes.length,0)}}
-function build(d,mode,th){ // mode: 'auto' | 'views' | 'plates'
-  if(mode!=='plates'){const V=views(d),A=assign(V);if(A){const K=solids(A);if(K.length)return{kind:'views',parts:label(K),views:[A.F&&'Vorderansicht',A.S&&'Seitenansicht',A.T&&'Draufsicht'].filter(Boolean),overall:[A.F.w,A.F.h,A.T?.h||A.S?.w].map(Math.round)}}
-    if(mode==='views')return{kind:'views',parts:[],views:A?['zwei']:[]}}
-  return{kind:'plates',...plates(d,th)}}
+  return{parts,rest,skipViews:fl.skip,guess:nT.size>0,holes:parts.reduce((s,p)=>s+p.holes.length,0)}}
+function build(d,mode,th){ // mode: 'auto' | 'views' | 'plates' (flach) | 'join' (Steckmöbel)
+  let v=null;if(mode==='auto'||mode==='views'){const V=views(d),A=assign(V);if(A){const K=solids(A);if(K.length)v={kind:'views',parts:label(K),views:[A.F&&'Vorderansicht',A.S&&'Seitenansicht',A.T&&'Draufsicht'].filter(Boolean),overall:[A.F.w,A.F.h,A.T?.h||A.S?.w].map(Math.round)}}
+    if(mode==='views')return v||{kind:'views',parts:[],views:[]}}
+  const p=plates(d,th);
+  if(mode!=='plates'){let j=null;try{j=assemble(p.parts)}catch(e){j={fail:String(e)}}if(j?.parts)return{kind:'join',...p,...j,flatParts:p.parts};if(mode==='join')return{kind:'plates',...p,joinFail:j||{fail:'keine'}};p.joinFail=j}
+  if(v&&(v.parts.length>=4||!p.parts.length))return v;return{kind:'plates',...p}}
 function dump(d,cap=70000){const V=views(d),A=assign(V)||{},o=[];V.forEach((v,i)=>{const n=v===A.F?'vermutlich Vorderansicht':v.bb===A.T?.bb?'vermutlich Draufsicht':v.bb===A.S?.bb?'vermutlich Seitenansicht':'Ansicht oder Detail',[x,y]=v.bb,q=a=>r1(a[0]-x)+','+r1(a[1]-y);o.push(`## Bereich ${i+1} (${n}), ${r1(v.w)} x ${r1(v.h)} mm, Lage im Blatt ${r1(x)},${r1(y)}, Koordinaten ab linker unterer Ecke`);
     const seen=new Set;for(const p of v.ps){const s=(p.k==='c'?`Kreis ${q(p.c)} r${r1(p.r)}`:p.pts.length===2?`L ${q(p.pts[0])} ${q(p.pts[1])}`:`${p.closed?'Kontur':'Zug'} ${(p.pts.length>40?p.pts.filter((_,i)=>i%3===0):p.pts).map(q).join(' ')}`)+(p.hid?' verdeckt':'')+(p.layer!=='0'?' @'+p.layer:'');if(!seen.has(s)){seen.add(s);o.push(s)}}});
   const D=d.prims.filter(p=>p.k==='d'&&p.s),X=d.prims.filter(p=>p.k==='t'&&!D.some(e=>Math.hypot(e.p[0]-p.p[0],e.p[1]-p.p[1])<p.h*4&&e.s===p.s));if(D.length)o.push('## Bemaßungen (Maßtext, wie gezeichnet; Lage im Blatt)',...D.slice(0,400).map(e=>`${e.s} @${r1(e.p[0])},${r1(e.p[1])}`));if(X.length)o.push('## Texte',...X.slice(0,300).map(e=>`${e.s.slice(0,120)} @${r1(e.p[0])},${r1(e.p[1])}`));
   const s=o.join('\n');return s.length>cap?s.slice(0,cap)+'\n(gekürzt)':s}
-return{decode,parse,scaled,render,build,dump,views,assign}})();
+return{decode,parse,assemble,plates,scaled,render,build,dump,views,assign}})();
 if(typeof module!=='undefined')module.exports=DXF;

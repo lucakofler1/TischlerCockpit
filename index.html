@@ -156,6 +156,10 @@ dialog::backdrop{background:#0006}
 .drop.over{border-color:var(--acc);background:var(--fill)}
 .drop:focus-within{outline:2px solid var(--acc)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+div.db p.note{padding:11px 14px 11px 40px;border-radius:12px;position:relative;font-size:15px;white-space:pre-wrap}.note::before{position:absolute;left:12px;top:11px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff}
+.note.ok{background:light-dark(#e6f6ea,#173a22);color:light-dark(#0f5a26,#a9ebbb)}.note.ok::before{content:"✓";background:#1f9d49}.note.ok.wait::before{content:"…";background:var(--mut)}
+.note.bad{background:light-dark(#fdecec,#45191a);color:light-dark(#9b1111,#ffb9b4)}.note.bad::before{content:"!";background:#d3322c}
+.drop.has{min-height:76px}
 #thumbs{display:flex;gap:8px;flex-wrap:wrap}#thumbs div{position:relative}#thumbs img{height:84px;border-radius:9px;display:block;background:#fff}
 #thumbs button{position:absolute;top:3px;right:3px;min-height:28px;width:28px;padding:0;border-radius:50%;background:#000a;color:#fff}
 .fld{display:grid;gap:5px}.fld span{font-size:14px;font-weight:600}
@@ -166,14 +170,15 @@ dialog::backdrop{background:#0006}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-size:14px;z-index:20;max-width:calc(100vw - 32px)}
 </style>
 <dialog id="ddraw"><div class="dh"><h2>Zeichnung zu 3D</h2><button class="i" data-x aria-label="Schließen">✕</button></div><div class="db">
-<label class="drop" id="drop"><input type="file" id="file" accept=".dxf,.json" multiple><b>DXF-Datei wählen</b><span class="mut">Vorder-, Seiten- und Draufsicht im gleichen Maßstab</span></label>
+<label class="drop" id="drop"><input type="file" id="file" accept=".dxf,.json" multiple><b>DXF-Datei wählen</b><span class="mut">Ansichten, Steckmöbel oder Zuschnittplan</span></label>
 <div id="thumbs"></div>
 <div id="dxfopt" hidden style="display:grid;gap:14px">
-<label class="fld"><span>DXF umsetzen</span><select id="dmode"><option value="views">Aus den Ansichten berechnen (Möbel)</option><option value="plates">Jede Kontur als Platte (Zuschnitt, CNC)</option></select><small class="mut" id="dhint"></small></label>
+<label class="fld"><span>DXF umsetzen</span><select id="dmode"><option value="auto">Automatisch erkennen</option><option value="views">Möbel aus Vorder-, Seiten- und Draufsicht</option><option value="plates">Zuschnitt: alle Teile flach auslegen</option></select><small class="mut" id="dhint"></small></label>
 <label class="fld"><span>Einheit der DXF</span><select id="dunit"><option value="">Automatisch</option><option value="1">Millimeter</option><option value="10">Zentimeter</option><option value="1000">Meter</option></select></label>
 </div>
 <textarea id="tdesc" hidden></textarea><label class="fld"><span>Plattenstärke, wenn nichts angegeben ist</span><select id="thick"><option>16</option><option>18</option><option selected>19</option><option>22</option><option>25</option><option>27</option></select></label>
-<p id="derr" style="color:var(--bad)" hidden></p>
+<p id="dok" class="note ok" role="status" hidden></p>
+<p id="derr" class="note bad" role="alert" hidden></p>
 <button class="p" id="bgo" style="min-height:46px">3D-Modell erstellen</button>
 </div></dialog>
 <dialog id="dproj"><div class="dh"><h2>Projekte</h2><button class="i" data-x aria-label="Schließen">✕</button></div><div class="db"><div id="plist"></div><div class="bar"><button class="p" id="bnew">Neues Projekt</button><button class="g" id="bimp">Projektdatei öffnen</button><button class="g" id="bsample">Beispiel laden</button></div></div></dialog>
@@ -183,7 +188,8 @@ dialog::backdrop{background:#0006}
 <dialog id="dhelp"><div class="dh"><h2>So funktioniert’s</h2><button class="i" data-x aria-label="Schließen">✕</button></div><div class="db">
 <p><b>1. Zeichnung hochladen.</b> Im CAD als DXF speichern und oben auf „Zeichnung“ laden. DWG geht nicht direkt.</p>
 <p><b>Möbel aus Ansichten.</b> Nötig sind Vorderansicht und Seiten- oder Draufsicht im gleichen Maßstab, am besten alle drei. Teile werden nur gefunden, wenn ihre Kanten in den Ansichten eingezeichnet sind, auch die verdeckten.</p>
-<p><b>Zuschnitt und CNC.</b> „Jede Kontur als Platte“ macht aus jeder geschlossenen Kontur ein Teil. Die Stärke kommt aus dem Layernamen (z. B. „Kontur_19mm“) oder aus dem Feld im Fenster.</p>
+<p><b>Steckmöbel.</b> Zuschnittpläne mit Seitenwangen, Querrippen und Latten, die über Schlitze, Zapfen und Kerben verbunden sind, werden automatisch zusammengebaut.</p>
+<p><b>Andere Zuschnittpläne.</b> Jede geschlossene Kontur wird ein Teil und liegt flach. Die Stärke kommt aus dem Layernamen (z. B. „Kontur_19mm“) oder aus dem Feld im Fenster.</p>
 <p><b>2. Ansicht bewegen.</b> Ziehen dreht, zwei Finger oder Mausrad zoomen, rechte Maustaste oder zwei Finger verschieben.</p>
 <p><b>3. Explosion.</b> Der Regler unten zieht das Möbel auseinander und wieder zusammen. Der Knopf daneben macht es in einem Zug.</p>
 <p><b>4. Teile-Baum.</b> Das Auge blendet Teile oder ganze Baugruppen aus.</p>
@@ -196,8 +202,8 @@ dialog::backdrop{background:#0006}
 
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="dxf.js"></script>
-<script src="web.js"></script>
+<script src="dxf.js?v=2"></script>
+<script src="web.js?v=2"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -212,7 +218,7 @@ const COL=[['Eiche','#c79a63','holz'],['Buche','#d9ab7c','holz'],['Ahorn','#e8d3
 const EXTRA={grau:['#8d9194','lack'],rot:['#b3262e','lack'],blau:['#2c5c9a','lack'],gruen:['#3f7448','lack'],gelb:['#e6b933','lack'],orange:['#dc7328','lack'],rosa:['#dfa3ac','lack'],beige:['#d9c9aa','lack'],braun:['#6b4a33','lack'],walnuss:['#6e472c','holz'],kiefer:['#e0b577','holz'],esche:['#ddc9a4','holz'],weiss:['#f6f6f3','lack'],gold:['#c4a052','metall'],silber:['#c3c6c9','metall'],glas:['#cfe3e6','glas']};
 const MAT={holz:'Holz',lack:'Lack',metall:'Metall',glas:'Glas',stein:'Stein'};
 const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:d,v3=(a,d)=>[0,1,2].map(i=>num(a?.[i],d[i]));
-const pts=a=>Array.isArray(a)?a.filter(p=>Array.isArray(p)&&p.length>1).slice(0,300).map(p=>[num(p[0],0),num(p[1],0)]):[];
+const pts=a=>Array.isArray(a)?a.filter(p=>Array.isArray(p)&&p.length>1).slice(0,2500).map(p=>[num(p[0],0),num(p[1],0)]):[];
 function fix(p,used){
   let id=String(p.id||'teil').toLowerCase().replace(/[^a-z0-9_-]+/g,'_').slice(0,40)||'teil';if(used){let b=id,n=2;while(used.has(id))id=b+'_'+n++;used.add(id)}
   const o={id,name:String(p.name||id).slice(0,80),group:String(p.group||'Teile').slice(0,60),shape:['box','cylinder','extrude'].includes(p.shape)?p.shape:'box',size:v3(p.size,[100,100,19]).map(v=>clamp(Math.abs(v),.5,30000)),pos:v3(p.pos,[0,0,0]).map(v=>clamp(v,-60000,60000)),rot:v3(p.rot,[0,0,0]),color:/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#c79a63',material:MAT[p.material]?p.material:'holz'};
@@ -388,7 +394,7 @@ Ein Teil ist ein JSON-Objekt: {"id":"seite_links","name":"Seite links","group":"
 - "shape":"cylinder" mit "axis":"x|y|z" (Längsachse); optional "taper": Durchmesser am unteren Ende geteilt durch den oberen (konische Beine).
 - "shape":"extrude" für Platten mit Ausschnitt, Rundung oder Schräge: "axis" ist die Dickenrichtung, "outline" ist die Kontur [[u,v],...] in mm relativ zu pos, "holes" ist eine Liste aus Konturen oder Kreisen {"c":[u,v],"r":mm}. Bei axis z ist u=x, v=y; bei axis x ist u=z, v=y; bei axis y ist u=x, v=z. size muss zur Kontur passen. Rundungen mit genug Punkten annähern.
 - optional "grain":"x|y|z" für die Faserrichtung, sonst läuft sie entlang der längsten Seite.`;
-const slim=p=>{const o={...p,size:p.size.map(v=>+v.toFixed(1)),pos:p.pos.map(v=>+v.toFixed(1))};if(!o.rot.some(Boolean))delete o.rot;if(!o.holes?.length)delete o.holes;return o};
+const slim=p=>{const o={...p,size:p.size.map(v=>+v.toFixed(1)),pos:p.pos.map(v=>+v.toFixed(1))};if(!o.rot.some(Boolean))delete o.rot;if(!o.holes?.length)delete o.holes;if(o.outline?.length>60){delete o.outline;delete o.holes;o.kontur='genaue CAD-Kontur, nicht verändern'}return o};
 let sample=null,db=null,assets=null,dl=null,running=null,lim=null;
 const WHY={not_granted:'Claude ist für dieses Cockpit nicht freigegeben. Lade die Seite neu und erlaube es beim nächsten Mal.',sampling_disabled:'Claude ist in diesem Konto nicht verfügbar.',rate_limited:'Gerade sind zu viele Anfragen offen oder dein Limit ist erreicht. Bitte später nochmals versuchen.',session_expired:'Bitte melde dich bei Claude neu an.',image_rejected:'Dieses Bild kann nicht gelesen werden. Bitte ein anderes Foto oder PDF wählen.',images_unavailable:'Bilder können hier nicht gesendet werden. Beschreibe das Möbel stattdessen in Worten.',invalid_json:'Die Antwort war unvollständig. Bitte nochmals versuchen, bei großen Möbeln am besten Baugruppe für Baugruppe.',refused:'Das konnte Claude nicht bearbeiten. Bitte anders formulieren.'};
 const why=e=>WHY[e?.code]||'Die Verbindung zu Claude hat nicht geklappt. Bitte nochmals versuchen.';
@@ -436,23 +442,27 @@ $('bdraw').onclick=()=>{$('derr').hidden=true;thumbs();open('ddraw')};$('bhelp')
 const script=u=>new Promise((r,j)=>document.head.append(el('script',{src:u,onload:r,onerror:j})));
 const toBlob=(c,q=.9)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
 async function toCanvas(src,w,h,max){const k=Math.min(1,max/Math.max(w,h)),c=el('canvas',{width:Math.round(w*k),height:Math.round(h*k)}),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(src,0,0,c.width,c.height);return c}
-async function load(list){$('derr').hidden=true;for(const f of list){try{
+const ok=(t,wait)=>{$('dok').textContent=t;$('dok').hidden=!t;$('dok').classList.toggle('wait',!!wait)},tick0=()=>new Promise(r=>setTimeout(r,40));
+async function load(list){$('derr').hidden=true;if(!list.length)return;if(!$('ddraw').open)open('ddraw');const before=files.length;ok(`${list.length===1?'„'+list[0].name+'“ wird':'Dateien werden'} gelesen …`,true);await tick0();for(const f of list){try{
     if(/\.json$/i.test(f.name)){await flush();const o=JSON.parse(await f.text());o.id=uid();if(!take(JSON.stringify(o)))throw{own:'Das ist keine Projektdatei aus dem Tischler-Cockpit.'};save();$('ddraw').close();$('dproj').close();toast('Projekt geladen.');continue}
     if(!/\.(dxf|dwg)$/i.test(f.name))throw{own:'Hier gehen nur DXF-Dateien. Bitte die Zeichnung im CAD als DXF speichern.'};
+    if(files.some(x=>x.name===f.name&&x.size===f.size)){toast('Diese Datei ist schon geladen.');continue}
     if(/\.dwg$/i.test(f.name))throw{own:'DWG-Dateien kann das Cockpit nicht lesen. Bitte im CAD mit „Speichern unter“ als DXF sichern.'};
-    if(/\.dxf$/i.test(f.name)){if(f.size>40e6)throw{own:'Diese DXF ist größer als 40 MB. Bitte nur das Möbel exportieren.'};let d;try{d=DXF.parse(DXF.decode(await f.arrayBuffer()))}catch(e){throw{own:e instanceof RangeError||e instanceof TypeError?`„${f.name}“ ist beschädigt oder keine DXF.`:e.message}}const c=DXF.render(DXF.scaled(d));files.push({c,dxf:d,name:f.name,url:URL.createObjectURL(await toBlob(c))});continue}
+    if(/\.dxf$/i.test(f.name)){if(f.size>40e6)throw{own:'Diese DXF ist größer als 40 MB. Bitte nur das Möbel exportieren.'};let d;try{d=DXF.parse(DXF.decode(await f.arrayBuffer()))}catch(e){throw{own:e instanceof RangeError||e instanceof TypeError?`„${f.name}“ ist beschädigt oder keine DXF.`:e.message}}const c=DXF.render(DXF.scaled(d));files.push({c,dxf:d,name:f.name,size:f.size,url:URL.createObjectURL(await toBlob(c))});continue}
     if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){if(!window.pdfjsLib){const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await script(b+'pdf.min.js');await script(b+'pdf.worker.min.js')}
-      const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;for(let i=1;i<=Math.min(d.numPages,6);i++){const p=await d.getPage(i),v=p.getViewport({scale:1}),w=p.getViewport({scale:2800/Math.max(v.width,v.height)}),c=el('canvas',{width:w.width,height:w.height});await p.render({canvasContext:c.getContext('2d'),viewport:w}).promise;files.push({c,url:URL.createObjectURL(await toBlob(c))})}
+      const d=await pdfjsLib.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise;for(let i=1;i<=Math.min(d.numPages,6);i++){const p=await d.getPage(i),v=p.getViewport({scale:1}),w=p.getViewport({scale:2800/Math.max(v.width,v.height)}),c=el('canvas',{width:w.width,height:w.height});await p.render({canvasContext:c.getContext('2d'),viewport:w}).promise;files.push({c,name:f.name+(i>1?' Seite '+i:''),size:f.size,url:URL.createObjectURL(await toBlob(c))})}
       if(d.numPages>6)err('Von diesem PDF werden die ersten 6 Seiten verwendet.')}
-    else{const u=URL.createObjectURL(f),im=new Image;im.src=u;await im.decode();const c=await toCanvas(im,im.naturalWidth,im.naturalHeight,2800);URL.revokeObjectURL(u);files.push({c,url:URL.createObjectURL(await toBlob(c))})}
-  }catch(e){err(e?.own||`„${f.name}“ kann nicht gelesen werden. Möglich sind DXF-Dateien und gesicherte Projekte.`)}}thumbs()}
-const err=t=>{if(!$('ddraw').open)toast(t);$('derr').textContent=t;$('derr').hidden=false};
-const HINT={ki:'Claude ordnet die Linien den Brettern zu. Zählt zu deiner Claude-Nutzung.',views:'Findet Bretter, die in den Ansichten als Rechteck, Kreis oder Kontur gezeichnet sind. Sofort fertig.',plates:'Legt jede geschlossene Kontur als Platte flach hin, Bohrungen werden zu durchgehenden Löchern.'};
+    else{const u=URL.createObjectURL(f),im=new Image;im.src=u;await im.decode();const c=await toCanvas(im,im.naturalWidth,im.naturalHeight,2800);URL.revokeObjectURL(u);files.push({c,name:f.name,size:f.size,url:URL.createObjectURL(await toBlob(c))})}
+  }catch(e){err(e?.own||`„${f.name}“ kann nicht gelesen werden. Möglich sind DXF-Dateien und gesicherte Projekte.`)}}thumbs();if(files.length>before)$('bgo').scrollIntoView({block:'nearest'})}
+const err=t=>{if(!$('ddraw').open)toast(t);$('derr').textContent=t;$('derr').hidden=false;$('derr').scrollIntoView({block:'nearest'})};
+const HINT={auto:'Erkennt selbst, ob es Ansichten, ein Steckmöbel oder ein Zuschnittplan ist. Steckmöbel werden gleich zusammengebaut.',ki:'Claude ordnet die Linien den Brettern zu. Zählt zu deiner Claude-Nutzung.',views:'Findet Bretter, die in den Ansichten als Rechteck, Kreis oder Kontur gezeichnet sind.',plates:'Jede geschlossene Kontur wird eine Platte. Bohrungen werden zu durchgehenden Löchern.'};
 const hint=()=>$('dhint').textContent=HINT[$('dmode').value];$('dmode').onchange=hint;
-function thumbs(){const x=files.some(f=>f.dxf);$('dxfopt').hidden=!x;hint();$('thumbs').textContent='';files.forEach((f,i)=>$('thumbs').append(el('div',{},el('img',{src:f.url,alt:'Zeichnung '+(i+1)}),el('button',{textContent:'✕',ariaLabel:'Entfernen',onclick:()=>{files.splice(i,1);thumbs()}}))))}
+function thumbs(){const de=n=>n.toLocaleString('de-AT');$('drop').classList.toggle('has',files.length>0);
+  ok(files.length?`Hochgeladen: ${files.map(f=>f.name+(f.dxf?` (${de(f.dxf.prims.length)} Zeichnungselemente)`:'')).join(', ')}\nJetzt auf „3D-Modell erstellen“ tippen.`:'');const x=files.some(f=>f.dxf);$('dxfopt').hidden=!x;hint();$('thumbs').textContent='';files.forEach((f,i)=>$('thumbs').append(el('div',{},el('img',{src:f.url,alt:'Zeichnung '+(i+1)}),el('button',{textContent:'✕',ariaLabel:'Entfernen',onclick:()=>{files.splice(i,1);thumbs()}}))))}
 $('file').onchange=async e=>{const l=[...e.target.files];e.target.value='';await load(l)};
-for(const[n,o]of[['dragover',1],['dragleave',0],['drop',0]])$('drop').addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('over',!!o);if(n==='drop')load([...e.dataTransfer.files])});
-stage.addEventListener('dragover',e=>e.preventDefault());stage.addEventListener('drop',e=>{e.preventDefault();open('ddraw');load([...e.dataTransfer.files])});
+for(const[n,o]of[['dragover',1],['dragleave',0],['drop',0]])$('drop').addEventListener(n,e=>{e.preventDefault();$('drop').classList.toggle('over',!!o);if(n==='drop'){e.stopPropagation();load([...e.dataTransfer.files])}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer?.files.length)load([...e.dataTransfer.files])});
 async function crops(cs,max){ // Gesamtbild plus vergrößerte Ausschnitte, damit kleine Maßzahlen lesbar bleiben
   const out=[],info=[];for(const c of cs.slice(0,max)){out.push(await toBlob(c));info.push(`Bild ${out.length}: Zeichnung ${info.length+1}, ganz`)}
   for(let i=0;i<cs.length&&i<max;i++){const c=cs[i];if(Math.max(c.width,c.height)<1500||out.length+4>max)continue;const w=Math.round(c.width*.56),h=Math.round(c.height*.56);
@@ -499,14 +509,16 @@ Exakte CAD-Geometrie aus der DXF „${f.name}“, umgerechnet in mm (Einheit ${d
 ${DXF.dump(d)}
 ${g?.parts.length?'Rechnerischer Vorschlag aus den Ansichten, geometrisch exakt, aber möglicherweise unvollständig, falsch benannt oder mit Scheinteilen. Übernimm, was stimmt:\n'+JSON.stringify(g.parts.slice(0,150)).slice(0,40000):''}
 `}).join('\n')}
-async function local(DX){let R;const u=+$('dunit').value||0,m=$('dmode').value,th=+$('thick').value;
+async function local(DX){$('derr').hidden=true;ok('3D-Modell wird berechnet …',true);$('bgo').disabled=true;await tick0();try{return await local2(DX)}finally{$('bgo').disabled=false;if($('ddraw').open)ok('Hochgeladen: '+DX.map(f=>f.name).join(', '))}}
+async function local2(DX){let R;const u=+$('dunit').value||0,m=$('dmode').value,th=+$('thick').value;
   try{const ds=DX.map(f=>DXF.scaled(f.dxf,u));R=DXF.build(ds[0],m,th);R.d=ds[0];if(m==='plates')for(let i=1;i<ds.length;i++){const x=DXF.build(ds[i],m,th),z=Math.max(0,...R.parts.map(p=>p.pos[2]+p.size[2]))+100;x.parts.forEach(p=>p.pos[2]+=z);R.parts.push(...x.parts);R.holes+=x.holes;R.rest+=x.rest;R.guess||=x.guess}}catch(e){return err('Diese DXF konnte nicht umgesetzt werden.')}
   const s=new Set,parts=R.parts.slice(0,500).map(p=>fix(p,s));
-  if(!parts.length)return err(m==='plates'?'In der DXF ist keine geschlossene Kontur. Die Linien müssen an den Ecken zusammenstoßen.':'Aus den Ansichten ließ sich kein Teil sicher berechnen. Nötig sind Vorderansicht und Seiten- oder Draufsicht im gleichen Maßstab, mit allen Kanten.'+' Für Zuschnittpläne wähle „Jede Kontur als Platte“.');
+  if(!parts.length)return err(m==='plates'?'In der DXF ist keine geschlossene Kontur. Die Linien müssen an den Ecken zusammenstoßen.':'Aus den Ansichten ließ sich kein Teil sicher berechnen. Nötig sind Vorderansicht und Seiten- oder Draufsicht im gleichen Maßstab, mit allen Kanten.'+' Für Zuschnittpläne wähle „Automatisch erkennen“.');
   $('ddraw').close();sheet('');await flush();S={id:uid(),name:(DX[0].name.replace(/\.dxf$/i,'')||'DXF-Modell').slice(0,80),parts,chat:[],sheets:[]};undo=[];redo=[];sel=null;start();
   let t=`${parts.length} ${parts.length===1?'Teil':'Teile'} aus der DXF berechnet. Einheit: ${R.d.f===1?'Millimeter':R.d.f===10?'Zentimeter':R.d.f===1000?'Meter':'umgerechnet in Millimeter'} (${R.d.why}).`;
-  if(R.kind==='views')t+=`\n\nGenutzt: ${R.views.join(', ')}. Bitte prüfen:\n• Es fehlen Teile, deren Kanten nicht in allen Ansichten gezeichnet sind.\n• Bei symmetrischen Möbeln können doppelte oder falsche Bretter entstehen. Einfach antippen und löschen.\n• Namen und Farben sind Vorschläge.`+(R.views.length<3?'\n• Mit nur zwei Ansichten ist die dritte Richtung teilweise geschätzt.':'');
-  else t+=(R.guess?`\n\nIm Layernamen stand nicht überall eine Stärke, dort gelten ${th} mm.`:'')+(R.holes?`\n\n${R.holes} Innenkonturen sind als durchgehende Löcher gebaut, auch wenn es Sacklöcher oder Taschen sind.`:'')+(R.rest?`\n\n${R.rest} Linien waren nicht geschlossen und wurden ausgelassen.`:'');
+  if(R.kind==='join')t+=`\n\nAls Steckmöbel erkannt und zusammengebaut: Kerben, Zapfen und Schlitze passen auf ${Math.max(R.err,...R.side).toFixed(1).replace('.',',')} mm genau.\n• Plattenstärke aus den Schlitzen: ${String(Math.round(R.t*2)/2).replace('.',',')} mm.`+(R.dbl?'\n• Die Aufdoppelungen sitzen außen auf den Wangen, das ist eine Annahme.':'')+(R.left?`\n• ${R.left} Teile ließen sich nicht zuordnen und liegen daneben.`:'')+(R.missing>0?`\n• ${R.missing} Latten fehlen in der Zeichnung.`:'')+(R.skipViews?'\n• Die Schaubilder in der Zeichnung wurden ausgelassen.':'')+'\n\nZum Vergleich mit „Zuschnitt“ kannst du dieselbe Datei flach auslegen lassen.';
+  else if(R.kind==='views')t+=`\n\nGenutzt: ${R.views.join(', ')}. Bitte prüfen:\n• Es fehlen Teile, deren Kanten nicht in allen Ansichten gezeichnet sind.\n• Bei symmetrischen Möbeln können doppelte oder falsche Bretter entstehen. Einfach antippen und löschen.\n• Namen und Farben sind Vorschläge.`+(R.views.length<3?'\n• Mit nur zwei Ansichten ist die dritte Richtung teilweise geschätzt.':'');
+  else t+='\n\nAlle Teile liegen flach nebeneinander, wie im Zuschnittplan.'+(m==='auto'?' Automatisch zusammenbauen ging hier nicht: Das klappt bei Steckmöbeln mit Schlitzen, Zapfen und Kerben.':'')+(R.skipViews?'\n\nSchaubilder in der Zeichnung wurden ausgelassen.':'')+(R.guess?`\n\nIm Layernamen stand nicht überall eine Stärke, dort gelten ${th} mm.`:'')+(R.holes?`\n\n${R.holes} Innenkonturen sind als durchgehende Löcher gebaut, auch wenn es Sacklöcher oder Taschen sind.`:'')+(R.rest?`\n\n${R.rest} Linien waren nicht geschlossen und wurden ausgelassen.`:'');
   const ig=Object.keys(R.d.skip);if(ig.length)t+='\n\nNicht gelesen: '+ig.join(', ')+'.';say('a',t);$('mtext').textContent=t;open('dmsg');save();await keep(DX)}
 async function keep(use){files=[];thumbs();$('tdesc').value='';const me=S;me.img=use.slice(0,3).map(f=>{const k=Math.min(1,1800/Math.max(f.c.width,f.c.height)),c=el('canvas',{width:f.c.width*k,height:f.c.height*k});c.getContext('2d').drawImage(f.c,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)});sheets();
   if(assets)for(const f of use){try{const x=await assets.upload(await toBlob(f.c,.85));me.sheets.push(x.id)}catch(e){toast('Das Modell ist da, aber die Zeichnung konnte nicht gespeichert werden.');break}}
