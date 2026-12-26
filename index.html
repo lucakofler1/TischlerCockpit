@@ -202,8 +202,8 @@ div.db p.note{padding:11px 14px 11px 40px;border-radius:12px;position:relative;f
 
 <script src="lib/three.min.js"></script>
 <script src="lib/OrbitControls.js"></script>
-<script src="dxf.js?v=2"></script>
-<script src="web.js?v=2"></script>
+<script src="dxf.js?v=3"></script>
+<script src="web.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
@@ -247,7 +247,7 @@ const part=id=>S.parts.find(p=>p.id===id);
 const push=()=>{undo.push(JSON.stringify(S.parts));if(undo.length>60)undo.shift();redo=[]};
 
 /* ---------- 3D ---------- */
-const stage=$('stage'),ren=new THREE.WebGLRenderer({antialias:true,alpha:true});
+const stage=$('stage'),ren=(()=>{try{return new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){$('dims').style.cssText='inset:0;margin:auto;height:max-content;width:min(340px,80%);text-align:center;font-size:16px;color:var(--ink)';$('dims').textContent='Dieser Browser kann keine 3D-Grafik anzeigen. Bitte in Chrome, Safari oder Edge öffnen und die Hardwarebeschleunigung einschalten.';throw e}})();
 ren.setPixelRatio(Math.min(devicePixelRatio||1,2));ren.outputEncoding=THREE.sRGBEncoding;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
 stage.prepend(ren.domElement);
 const scene=new THREE.Scene,cam=new THREE.PerspectiveCamera(32,1,1,200000),ctl=new THREE.OrbitControls(cam,ren.domElement);
