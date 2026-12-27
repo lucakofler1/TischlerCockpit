@@ -75,6 +75,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;heigh
 input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0006}
 #pct{width:44px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
 #hist{position:absolute;right:12px;bottom:68px;display:flex;padding:2px}
+#logo{position:absolute;left:14px;top:14px;width:clamp(96px,13vw,132px);height:auto;border-radius:50%;box-shadow:0 2px 12px #0002;pointer-events:none}
+@media(max-width:620px){#logo{left:12px;top:60px;width:84px}}
 #credit{position:absolute;left:14px;bottom:72px;font-size:13px;color:var(--mut);pointer-events:none}
 #sheets{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 #sheets img{width:64px;height:48px;object-fit:cover;border-radius:8px;display:block}
@@ -130,9 +132,9 @@ main{grid-template-columns:264px minmax(0,1fr)}#chat,#pop>.ask,#plog{display:non
 <div id="list"></div></section>
 <section id="stage" aria-label="3D-Ansicht">
 <div id="views" class="glass"><button data-v="iso" class="on">3D</button><button data-v="front">Vorne</button><button data-v="side">Seite</button><button data-v="top">Oben</button></div>
-<div id="dims"></div><div id="sheets"></div>
+<img id="logo" src="logo.png" alt="Tischlerei Ebner, seit 2021" width="400" height="400"><div id="dims"></div><div id="sheets"></div>
 <div id="credit">Cockpit von Luca Kofler</div>
-<div id="hist" class="glass"><button class="i" id="bundo" title="Rückgängig" aria-label="Rückgängig"><svg class="ic"><path d="M6 3 2.500 6.500 6 10M3 6.500h7a4.500 4.500 0 0 1 0 9H7"/></svg></button>
+<div id="hist" class="glass"><button id="breset" title="3D-Feld leeren">Reset</button><button class="i" id="bundo" title="Rückgängig" aria-label="Rückgängig"><svg class="ic"><path d="M6 3 2.500 6.500 6 10M3 6.500h7a4.500 4.500 0 0 1 0 9H7"/></svg></button>
 <button class="i" id="bredo" title="Wiederholen" aria-label="Wiederholen"><svg class="ic"><path d="m12 3 3.500 3.500L12 10M15 6.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button></div>
 <div id="boom" class="glass"><button id="bboom">Explosion</button><input id="rng" type="range" min="0" max="100" value="0" aria-label="Explosion"><span id="pct">0 %</span></div>
 <div id="pop" class="glass" hidden></div>
@@ -194,6 +196,7 @@ div.db p.note{padding:11px 14px 11px 40px;border-radius:12px;position:relative;f
 <p><b>3. Explosion.</b> Der Regler unten zieht das Möbel auseinander und wieder zusammen. Der Knopf daneben macht es in einem Zug.</p>
 <p><b>4. Teile-Baum.</b> Das Auge blendet Teile oder ganze Baugruppen aus.</p>
 <p><b>5. Teil antippen.</b> Farbe, Material, Name und Maße ändern, duplizieren oder löschen.</p>
+<p><b>Reset.</b> Der Knopf unten rechts leert das 3D-Feld. Dein Projekt bleibt unter „Projekte“ (Ordner oben links) gespeichert.</p>
 <p><b>6. Stückliste und Export.</b> Unter den drei Punkten: Stückliste, STL, Bild und „Projekt sichern“.</p>
 <p><b>Wo wird gespeichert?</b> Nur in diesem Browser auf diesem Gerät. Zeichnungen werden nicht hochgeladen. Für ein anderes Gerät oder als Sicherung „Projekt sichern“ nutzen und die Datei dort unter „Projekte“ öffnen.</p>
 <p class="mut">Das Modell ist eine Ansichts- und Planungshilfe. Maße vor dem Zuschnitt immer mit der Originalzeichnung vergleichen.</p>
@@ -342,7 +345,7 @@ function hide(ps,h){for(const p of ps)h?p.hidden=true:delete p.hidden;paint();sa
 $('ball').onclick=()=>hide(S.parts,false);$('q').oninput=tree;
 function paint(){for(const M of meshes.values())look(M);dirty=true;tree()}
 function refresh(){build();tree();if(sel&&!part(sel))sel=null;popup();btns()}
-function btns(){$('bundo').disabled=!undo.length;$('bredo').disabled=!redo.length}
+function btns(){$('breset').disabled=!S.parts.length;$('bundo').disabled=!undo.length;$('bredo').disabled=!redo.length}
 const step=(a,b)=>{if(!a.length)return;b.push(JSON.stringify(S.parts));S.parts=JSON.parse(a.pop());refresh();save()};
 $('bundo').onclick=()=>step(undo,redo);$('bredo').onclick=()=>step(redo,undo);
 
@@ -547,13 +550,17 @@ $('xstl').onclick=()=>{let n=0;const L=[];for(const M of meshes.values()){const 
 /* ---------- Speichern ---------- */
 let st,saving=Promise.resolve(),list=[];const pack=s=>{const{local,...x}=s;return JSON.stringify(x)};
 function put(s){if(!db)return saving;const doc={name:s.name,json:pack(s),updated:Date.now()},id=s.id;return saving=saving.then(()=>db.doc('projekte/'+id).set(doc)).catch(()=>toast('Speichern hat nicht geklappt. Prüfe die Verbindung.'))}
-function save(){touched=true;try{localStorage.setItem('tc-last',S.id)}catch(e){}clearTimeout(st);const s=S;st=setTimeout(()=>{st=0;put(s)},900)}
+function save(){touched=true;delete S.demo;try{localStorage.setItem('tc-last',S.id)}catch(e){}clearTimeout(st);const s=S;st=setTimeout(()=>{st=0;put(s)},900)}
 async function flush(){if(st){clearTimeout(st);st=0;await put(S)}}
 $('pname').onchange=e=>{S.name=e.target.value.trim()||S.name;e.target.value=S.name;save()};
 function start(){for(const p of S.parts)p.rot??=[0,0,0];$('pname').value=S.name;boom=0;setBoom(0);refresh();if(!firstSize)view('iso');chat();sheets()}
 function take(j){try{const o=JSON.parse(j),u=new Set;if(!Array.isArray(o.parts))return false;S={id:String(o.id),name:String(o.name||'Projekt'),parts:o.parts.map(p=>fix(p,u)),chat:Array.isArray(o.chat)?o.chat:[],sheets:Array.isArray(o.sheets)?o.sheets.filter(x=>/^[\w-]+$/.test(x)):[],img:Array.isArray(o.img)?o.img.filter(x=>/^data:image\/jpeg;base64,/.test(x)).slice(0,3):[]};undo=[];redo=[];sel=null;start();return true}catch(e){return false}}
 function go(s){if(running)return toast('Claude arbeitet noch. Bitte kurz warten.');flush();if(typeof s==='string'?!take(s):(S=s,undo=[],redo=[],sel=null,start(),0))return toast('Dieses Projekt kann nicht geöffnet werden.');try{localStorage.setItem('tc-last',S.id)}catch(e){}$('dproj').close()}
-$('bnew').onclick=()=>{go({id:uid(),name:'Neues Projekt',parts:[],chat:[{r:'a',t:'Lade eine Zeichnung hoch oder beschreib mir das Möbel.'}],sheets:[]})};$('bimp').onclick=()=>$('file').click();$('bsample').onclick=()=>go(demo());
+const leer=()=>{go({id:uid(),name:'Neues Projekt',parts:[],chat:[{r:'a',t:'Lade eine Zeichnung hoch oder beschreib mir das Möbel.'}],sheets:[]});if(S.parts.length)return false;touched=false;files=[];thumbs();try{localStorage.setItem('tc-last','leer')}catch(e){}btns();return true};
+$('bnew').onclick=leer;
+$('breset').onclick=()=>{const b=$('breset');if(!db&&!S.demo&&b.dataset.s!=='1'){b.dataset.s='1';b.textContent='Wirklich leeren?';setTimeout(()=>{b.dataset.s='';b.textContent='Reset'},4000);return} // ohne Speicher wäre das Modell weg
+  const was=S.name,kept=db&&!S.demo;b.dataset.s='';b.textContent='Reset';if(leer())toast(kept?`3D-Feld geleert. „${was}“ findest du weiter unter „Projekte“.`:'3D-Feld geleert.')};
+$('bimp').onclick=()=>$('file').click();$('bsample').onclick=()=>go(demo());
 $('bproj').onclick=async()=>{open('dproj');const L=$('plist');L.textContent=db?'Lade Projekte …':'Gespeicherte Projekte sind hier nicht verfügbar.';if(!db)return;await flush();try{list=(await db.collection('projekte').get()).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.updated||0)-(a.updated||0))}catch(e){L.textContent='Projekte konnten nicht geladen werden.';return}
   L.textContent=list.length?'':'Noch nichts gespeichert. Sobald du etwas änderst, erscheint das Projekt hier.';
   for(const d of list){const del=el('button',{textContent:'Löschen',onclick:async()=>{if(del.dataset.s!=='1'){del.dataset.s='1';del.textContent='Wirklich?';del.style.color='var(--bad)';return}try{await db.doc('projekte/'+d.id).delete();if(assets)try{for(const i of JSON.parse(d.json).sheets||[])await assets.delete(i)}catch(e){}row.remove();if(S.id===d.id){clearTimeout(st);st=0;S=demo();undo=[];redo=[];sel=null;start()}}catch(e){toast('Löschen hat nicht geklappt.')}}});
@@ -569,6 +576,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 if(window.claude?.use){const use=n=>claude.use(n).catch(()=>null);
   use('sample').then(async s=>{sample=s;lim=s?await s.limits().catch(()=>null):null;thumbs()});use('assets').then(a=>assets=a);use('downloads').then(d=>dl=d);
   use('db').then(async d=>{db=d;if(!d)return;if(touched){put(S);return}let l=null;try{l=localStorage.getItem('tc-last')}catch(e){}
+    if(l==='leer'){leer();return}
     try{let x=l&&await d.doc('projekte/'+l).get();if(!x?.exists)x=(await d.collection('projekte').orderBy('updated','desc').limit(1).get()).docs[0];if(x?.exists&&!touched&&!running)take(x.data().json)}catch(e){}})}
 }
 </script>
